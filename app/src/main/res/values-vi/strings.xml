@@ -1,25 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">GachNo</string>
-    <string name="foreground_running">Đang giám sát thông báo…</string>
-    <string name="foreground_description">Giữ GachNo chạy nền để chuyển tiếp thông báo</string>
+    <string name="foreground_running">Đang giám sát thông báo ngân hàng…</string>
+    <string name="foreground_description">Giữ GachNo chạy nền 24/7 để chuyển tiếp biến động số dư</string>
 
     <!-- Màn hình chính -->
     <string name="forwarding">Chuyển tiếp thông báo</string>
     <string name="permissions_title">Quyền &amp; Trạng thái</string>
-    <string name="status_active">🟢 Đang hoạt động - Chuyển tiếp thông báo</string>
+    <string name="status_active">🟢 Đang hoạt động - Giám sát app ngân hàng</string>
     <string name="status_paused">⏸️ Tạm dừng - Bật để bắt đầu</string>
-    <string name="status_no_permission">🔴 Cần cấp quyền truy cập</string>
+    <string name="status_no_permission">🔴 Cần cấp quyền đọc thông báo</string>
     <string name="grant_permission">Cấp quyền đọc thông báo</string>
     <string name="permission_granted">✅ Đã cấp quyền</string>
     <string name="test_notification">🔔 Kiểm tra quyền đọc thông báo</string>
-    <string name="test_notif_ok">✅ Đang lắng nghe thông báo bình thường!</string>
-    <string name="test_notif_fail">❌ Chưa kết nối. Vui lòng cấp quyền đọc thông báo.</string>
+    <string name="test_notif_ok">✅ Đang kết nối và lắng nghe thông báo!</string>
+    <string name="test_notif_fail">❌ Chưa kết nối. Vui lòng bật quyền đọc thông báo cho GachNo.</string>
     <string name="battery_optimize">🔋 Tắt tối ưu pin</string>
     <string name="battery_already_disabled">✅ Đã tắt tối ưu pin</string>
     <string name="auto_start_setting">🔄 Cài đặt tự khởi động</string>
     <string name="auto_start_dialog_title">Bật tự khởi động</string>
     <string name="auto_start_dialog_msg">Để GachNo hoạt động sau khi khởi động lại máy, cần bật quyền Tự khởi động.\n\nVào: Cài đặt → Ứng dụng → GachNo → Tự khởi động → BẬT\n\nHoặc: Cài đặt → Pin → Khởi chạy ứng dụng → GachNo → Quản lý thủ công → Bật tất cả</string>
+
+    <!-- Sức khỏe dịch vụ & Cập nhật -->
+    <string name="btn_check_update">🔄 Kiểm tra &amp; Cập nhật trực tiếp</string>
+    <string name="checking_update">Đang kiểm tra…</string>
+    <string name="health_listener_connected">Listener: Đã kết nối</string>
+    <string name="health_listener_disconnected">Listener: Mất kết nối</string>
+    <string name="health_battery_ok">Pin: Không giới hạn</string>
+    <string name="health_battery_warn">⚠️ Chưa tắt tối ưu pin!</string>
+    <string name="health_watchdog_never">Watchdog: Đang chờ</string>
+    <string name="health_watchdog_last">Watchdog: %1$s</string>
+    <string name="restricted_settings_hint">Lưu ý Android 13+: Nếu công tắc GachNo bị khóa xám, hãy vào Cài đặt → Ứng dụng → GachNo → dấu ⋮ góc trên phải → \"Cho phép cài đặt bị hạn chế\".</string>
 
     <string name="webhook_url">Địa chỉ Webhook</string>
     <string name="webhook_params">Params (Mẫu nội dung gửi)</string>
@@ -27,14 +38,17 @@
     <string name="webhook_headers">Headers</string>
     <string name="test_webhook">🚀 Thử Webhook</string>
     <string name="testing">Đang thử…</string>
-    <string name="test_success">✅ Thành công! HTTP %d</string>
-    <string name="test_failed">❌ Thất bại: %s</string>
+    <string name="test_success">✅ Thành công! HTTP %1$d</string>
+    <string name="test_failed">❌ Thất bại: %1$s</string>
     <string name="enter_webhook_url">Vui lòng nhập địa chỉ Webhook trước</string>
 
-    <string name="app_filter">Lọc ứng dụng</string>
+    <string name="app_filter">Lọc ứng dụng ngân hàng</string>
     <string name="select">Chọn</string>
-    <string name="all_apps_selected">Theo dõi tất cả ứng dụng</string>
-    <string name="apps_selected_count">Đang theo dõi %d ứng dụng</string>
+    <string name="all_apps_selected">Đang theo dõi tất cả ứng dụng</string>
+    <string name="apps_selected_count">Đang theo dõi %1$d ứng dụng</string>
+    <string name="warning_select_bank_app">⚠️ Chưa chọn riêng app ngân hàng! Bấm Chọn để chỉ theo dõi MB Bank / app ngân hàng.</string>
+    <string name="filter_bank_promo">Lọc tin quảng cáo ngân hàng</string>
+    <string name="filter_bank_promo_desc">Chỉ gửi thông báo có dấu hiệu biến động số dư / học phí</string>
 
     <!-- Test toàn bộ -->
     <string name="test_full_flow_title">🧪 Kiểm tra toàn bộ</string>
@@ -44,33 +58,56 @@
     <string name="test_content_hint">Nội dung thông báo</string>
     <string name="test_full_flow">🚀 Gửi thử</string>
     <string name="test_flow_running">Đang kiểm tra…</string>
-    <string name="test_flow_success">✅ Kiểm tra thành công! Đã gửi thông báo giả lập lên webhook (HTTP %d)</string>
-    <string name="test_flow_failed">❌ Kiểm tra thất bại: %s</string>
+    <string name="test_flow_success">✅ Kiểm tra thành công! Đã gửi thông báo giả lập lên webhook (HTTP %1$d)</string>
+    <string name="test_flow_failed">❌ Kiểm tra thất bại: %1$s</string>
     <string name="test_flow_no_url">❌ Vui lòng nhập địa chỉ Webhook trước</string>
     <string name="test_flow_no_permission">❌ Vui lòng cấp quyền đọc thông báo trước</string>
 
     <string name="logs">Nhật ký chuyển tiếp</string>
     <string name="clear">Xóa</string>
-    <string name="log_count">%d mục</string>
+    <string name="log_count">%1$d mục</string>
     <string name="no_logs">Chưa có nhật ký. Thông báo sẽ xuất hiện ở đây sau khi được chuyển tiếp.</string>
     <string name="logs_cleared">Đã xóa nhật ký</string>
+    <string name="retry_send">Gửi lại</string>
+    <string name="retrying_send">Đang gửi…</string>
+    <string name="retry_success">✅ Gửi lại thành công (HTTP %1$d)</string>
+    <string name="retry_failed">❌ Gửi lại thất bại: %1$s</string>
 
     <!-- Dialog cấp quyền -->
     <string name="permission_required">Cần cấp quyền</string>
-    <string name="permission_message">GachNo cần quyền Truy cập thông báo để đọc và chuyển tiếp thông báo từ các ứng dụng.\n\nVui lòng bật \"GachNo\" trong cài đặt Truy cập thông báo.</string>
+    <string name="permission_message">GachNo cần quyền Truy cập thông báo để đọc biến động số dư từ app ngân hàng.\n\nVui lòng bật \"GachNo\" trong cài đặt Truy cập thông báo.</string>
     <string name="go_to_settings">Đi tới Cài đặt</string>
     <string name="cancel">Hủy</string>
 
     <!-- Màn hình chọn ứng dụng -->
-    <string name="select_apps">Chọn ứng dụng</string>
+    <string name="select_apps">Chọn ứng dụng ngân hàng</string>
     <string name="search_apps">Tìm ứng dụng…</string>
     <string name="select_all">Chọn tất cả</string>
     <string name="deselect_all">Bỏ chọn tất cả</string>
     <string name="monitoring_all">Không lọc — theo dõi tất cả ứng dụng</string>
-    <string name="monitoring_count">Đang theo dõi %d ứng dụng</string>
+    <string name="monitoring_count">Đang theo dõi %1$d ứng dụng</string>
     <string name="app_icon">Biểu tượng ứng dụng</string>
+    <string name="bank_app_tag">🏦 Ngân hàng / Ví</string>
 
     <!-- Setup Wizard -->
-    <string name="setup_listener_message">GachNo cần quyền Đọc thông báo để nhận thông báo ngân hàng.\n\nVui lòng tìm và BẬT \"GachNo\" trong màn hình tiếp theo.</string>
+    <string name="setup_listener_message">GachNo cần quyền Đọc thông báo để nhận thông báo biến động số dư từ app ngân hàng.\n\nVui lòng tìm và BẬT \"GachNo\" trong màn hình tiếp theo.</string>
     <string name="setup_complete">✅ Thiết lập hoàn tất! GachNo sẵn sàng chuyển tiếp thông báo.</string>
+
+    <!-- Cập nhật trực tiếp trong app -->
+    <string name="update_available_title">📢 Có bản cập nhật mới!</string>
+    <string name="update_install_now">⬇️ Cập nhật ngay</string>
+    <string name="update_later">Để sau</string>
+    <string name="update_skip">Bỏ qua bản này</string>
+    <string name="update_check_failed">Không kiểm tra được cập nhật. Vui lòng kiểm tra kết nối mạng.</string>
+    <string name="update_up_to_date">✅ Bạn đang dùng phiên bản mới nhất (v%1$s)</string>
+    <string name="update_perm_title">Cấp quyền cài đặt trực tiếp</string>
+    <string name="update_perm_message">Để GachNo tự động cập nhật phiên bản mới ngay trên máy, vui lòng bật \"Cho phép từ nguồn này\" ở màn hình tiếp theo.</string>
+    <string name="update_downloading_title">Đang tải GachNo v%1$s</string>
+    <string name="update_downloading_init">Đang kết nối máy chủ tải…</string>
+    <string name="update_downloading_progress">Đang tải: %1$d%% (%2$.1f / %3$.1f MB)</string>
+    <string name="update_downloading_mb">Đã tải %1$.1f MB…</string>
+    <string name="update_download_failed_title">Tải cập nhật thất bại</string>
+    <string name="update_download_failed_msg">Không tải được tệp cài đặt (%1$s). Bạn có thể mở trình duyệt để tải thủ công.</string>
+    <string name="update_open_browser">Mở trình duyệt</string>
+    <string name="update_install_error">Không mở được trình cài đặt: %1$s</string>
 </resources>

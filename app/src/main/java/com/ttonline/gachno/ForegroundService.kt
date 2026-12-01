@@ -90,7 +90,7 @@ class ForegroundService : Service() {
         // Skip if already connected to avoid 500ms gap that loses notifications
         // NOTE: Do NOT check hasToggled — KeepAliveWorker may restart this service
         // when listener dies, and we MUST toggle again to recover it
-        if (!NotifyListenerService.isRunning) {
+        if (!NotifyListenerService.isConnected) {
             Handler(Looper.getMainLooper()).postDelayed({
                 toggleNotificationListenerService()
             }, 3000)

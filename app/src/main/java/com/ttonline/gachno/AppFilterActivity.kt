@@ -9,8 +9,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.ttonline.gachno.databinding.ActivityAppFilterBinding
 
 /**
- * Activity for selecting which installed apps should have their
- * notifications forwarded to the webhook.
+ * Activity for selecting which installed banking apps should have their notifications forwarded.
+ * Prioritizes known Vietnamese banking & wallet apps at the top of the list.
  */
 class AppFilterActivity : AppCompatActivity() {
 
@@ -34,17 +34,9 @@ class AppFilterActivity : AppCompatActivity() {
     }
 
     private fun setupToolbar() {
-        binding.toolbar.setNavigationOnClickListener {
-            finish()
-        }
-
-        binding.btnSelectAll.setOnClickListener {
-            selectAll(true)
-        }
-
-        binding.btnDeselectAll.setOnClickListener {
-            selectAll(false)
-        }
+        binding.toolbar.setNavigationOnClickListener { finish() }
+        binding.btnSelectAll.setOnClickListener { selectAll(true) }
+        binding.btnDeselectAll.setOnClickListener { selectAll(false) }
     }
 
     private fun setupSearch() {
@@ -68,24 +60,31 @@ class AppFilterActivity : AppCompatActivity() {
     private fun loadApps() {
         val pm = packageManager
         val selectedApps = settings.getSelectedApps()
+        val bankTag = getString(R.string.bank_app_tag)
 
-        // Get all installed apps (non-system apps + well-known banking apps)
         val installedApps = pm.getInstalledApplications(0)
 
         allApps = installedApps
             .filter { appInfo ->
-                // Show non-system apps OR system apps that the user previously selected
-                (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0 ||
-                        selectedApps.contains(appInfo.packageName)
+                if (appInfo.packageName == packageName) return@filter false
+                val isNonSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0
+                val isKnownBank = SettingsManager.KNOWN_BANK_PACKAGES.contains(appInfo.packageName)
+                isNonSystem || isKnownBank || selectedApps.contains(appInfo.packageName)
             }
             .map { appInfo ->
+                val rawName = pm.getApplicationLabel(appInfo).toString()
+                val isBank = SettingsManager.KNOWN_BANK_PACKAGES.contains(appInfo.packageName)
                 AppInfo(
-                    appName = pm.getApplicationLabel(appInfo).toString(),
+                    appName = if (isBank) "$rawName · $bankTag" else rawName,
                     packageName = appInfo.packageName,
                     isSelected = selectedApps.contains(appInfo.packageName)
                 )
             }
-            .sortedWith(compareByDescending<AppInfo> { it.isSelected }.thenBy { it.appName })
+            .sortedWith(
+                compareByDescending<AppInfo> { it.isSelected }
+                    .thenByDescending { SettingsManager.KNOWN_BANK_PACKAGES.contains(it.packageName) }
+                    .thenBy { it.appName }
+            )
 
         adapter.updateApps(allApps)
         updateCount()
@@ -97,7 +96,7 @@ class AppFilterActivity : AppCompatActivity() {
         } else {
             val filtered = allApps.filter {
                 it.appName.contains(query, ignoreCase = true) ||
-                        it.packageName.contains(query, ignoreCase = true)
+                    it.packageName.contains(query, ignoreCase = true)
             }
             adapter.updateApps(filtered)
         }

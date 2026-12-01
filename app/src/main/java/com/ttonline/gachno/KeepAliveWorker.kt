@@ -53,9 +53,11 @@ class KeepAliveWorker(
                 Log.d(TAG, "Forwarding enabled - ensuring services are running")
                 ForegroundService.start(applicationContext)
                 
-                // Also check if notification listener is alive
-                if (!NotifyListenerService.isRunning) {
-                    Log.w(TAG, "NotifyListenerService is NOT running - ForegroundService will toggle it")
+                // Also check if notification listener is connected
+                if (!NotifyListenerService.isConnected) {
+                    Log.w(TAG, "NotifyListenerService is NOT connected - ForegroundService will toggle it")
+                } else {
+                    NotifyListenerService.requestActiveScanIfConnected()
                 }
             }
         } catch (e: Exception) {

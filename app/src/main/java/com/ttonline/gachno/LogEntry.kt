@@ -6,6 +6,7 @@ import java.util.Locale
 
 /**
  * Represents a single forwarded notification log entry.
+ * Note: Newer fields are nullable so Gson deserialization of older v2.x JSON remains NPE-safe.
  */
 data class LogEntry(
     val id: Long = generateId(),
@@ -16,16 +17,18 @@ data class LogEntry(
     val timestamp: Long = System.currentTimeMillis(),
     val status: Status = Status.PENDING,
     val responseCode: Int = 0,
-    val errorMessage: String = ""
+    val errorMessage: String = "",
+    val sentKeys: String? = null
 ) {
     companion object {
         private var counter = 0L
+
         @Synchronized
         private fun generateId(): Long {
-            // Combine timestamp + counter to avoid collision
             return System.currentTimeMillis() * 100 + (counter++ % 100)
         }
     }
+
     enum class Status {
         PENDING,
         SUCCESS,

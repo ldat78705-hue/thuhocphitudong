@@ -7,13 +7,13 @@
     <!-- Main Screen -->
     <string name="forwarding">Notification Forwarding</string>
     <string name="permissions_title">Permissions &amp; Status</string>
-    <string name="status_active">🟢 Active - Forwarding notifications</string>
+    <string name="status_active">🟢 Active - Forwarding bank notifications</string>
     <string name="status_paused">⏸️ Paused - Toggle to start</string>
     <string name="status_no_permission">🔴 Permission required</string>
     <string name="grant_permission">Grant Notification Access</string>
     <string name="permission_granted">✅ Permission Granted</string>
     <string name="test_notification">🔔 Test Notification Listener</string>
-    <string name="test_notif_ok">✅ Notification listener is working!</string>
+    <string name="test_notif_ok">✅ Notification listener is connected!</string>
     <string name="test_notif_fail">❌ Notification listener is NOT connected. Please grant permission.</string>
     <string name="battery_optimize">🔋 Disable Battery Optimization</string>
     <string name="battery_already_disabled">✅ Battery optimization already disabled</string>
@@ -21,20 +21,34 @@
     <string name="auto_start_dialog_title">Enable Auto-Start</string>
     <string name="auto_start_dialog_msg">To work after reboot, GachNo needs Auto-Start permission.\n\nGo to: Settings → Apps → GachNo → Auto-Start → Enable\n\nOr: Settings → Battery → App Launch → GachNo → Manual → Enable all</string>
 
+    <!-- Health & Update -->
+    <string name="btn_check_update">🔄 Check for App Update</string>
+    <string name="checking_update">Checking…</string>
+    <string name="health_listener_connected">Listener: Connected</string>
+    <string name="health_listener_disconnected">Listener: Disconnected</string>
+    <string name="health_battery_ok">Battery: Unrestricted</string>
+    <string name="health_battery_warn">⚠️ Battery optimization ON!</string>
+    <string name="health_watchdog_never">Watchdog: Waiting</string>
+    <string name="health_watchdog_last">Watchdog: %1$s</string>
+    <string name="restricted_settings_hint">Android 13+ tip: If GachNo toggle is greyed out, open Settings → Apps → GachNo → top-right ⋮ menu → "Allow restricted settings".</string>
+
     <string name="webhook_url">Webhook URL</string>
     <string name="webhook_params">Params (Body Template)</string>
     <string name="webhook_params_hint">Placeholders: [title] [content] [app_name] [package_name] [device_name] [timestamp]</string>
     <string name="webhook_headers">Headers</string>
     <string name="test_webhook">🚀 Test Webhook</string>
     <string name="testing">Testing…</string>
-    <string name="test_success">✅ Success! HTTP %d</string>
-    <string name="test_failed">❌ Failed: %s</string>
+    <string name="test_success">✅ Success! HTTP %1$d</string>
+    <string name="test_failed">❌ Failed: %1$s</string>
     <string name="enter_webhook_url">Please enter webhook URL first</string>
 
-    <string name="app_filter">App Filter</string>
+    <string name="app_filter">Bank App Filter</string>
     <string name="select">Select</string>
     <string name="all_apps_selected">Monitoring all apps</string>
-    <string name="apps_selected_count">Monitoring %d app(s)</string>
+    <string name="apps_selected_count">Monitoring %1$d app(s)</string>
+    <string name="warning_select_bank_app">⚠️ No bank app selected yet! Tap Select and pick only your banking app(s).</string>
+    <string name="filter_bank_promo">Filter out non-transaction ads</string>
+    <string name="filter_bank_promo_desc">Only forward notifications with balance/transaction indicators</string>
 
     <!-- Test Full Flow -->
     <string name="test_full_flow_title">🧪 Test Full Flow</string>
@@ -44,33 +58,56 @@
     <string name="test_content_hint">Notification Content</string>
     <string name="test_full_flow">🚀 Send Test</string>
     <string name="test_flow_running">Testing…</string>
-    <string name="test_flow_success">✅ Full test passed! Simulated notification sent to webhook successfully (HTTP %d)</string>
-    <string name="test_flow_failed">❌ Test failed: %s</string>
+    <string name="test_flow_success">✅ Full test passed! Simulated notification sent to webhook successfully (HTTP %1$d)</string>
+    <string name="test_flow_failed">❌ Test failed: %1$s</string>
     <string name="test_flow_no_url">❌ Please enter Webhook URL first</string>
     <string name="test_flow_no_permission">❌ Please grant notification permission first</string>
 
     <string name="logs">Forwarding Logs</string>
     <string name="clear">Clear</string>
-    <string name="log_count">%d entries</string>
+    <string name="log_count">%1$d entries</string>
     <string name="no_logs">No logs yet. Notifications will appear here after forwarding.</string>
     <string name="logs_cleared">Logs cleared</string>
+    <string name="retry_send">Retry</string>
+    <string name="retrying_send">Sending…</string>
+    <string name="retry_success">✅ Retry succeeded (HTTP %1$d)</string>
+    <string name="retry_failed">❌ Retry failed: %1$s</string>
 
     <!-- Permission dialog -->
     <string name="permission_required">Permission Required</string>
-    <string name="permission_message">GachNo needs Notification Access to read and forward notifications from your apps.\n\nPlease enable \"GachNo\" in Notification Access settings.</string>
+    <string name="permission_message">GachNo needs Notification Access to read and forward notifications from your banking apps.\n\nPlease enable \"GachNo\" in Notification Access settings.</string>
     <string name="go_to_settings">Go to Settings</string>
     <string name="cancel">Cancel</string>
 
     <!-- App Filter Screen -->
-    <string name="select_apps">Select Apps</string>
+    <string name="select_apps">Select Banking Apps</string>
     <string name="search_apps">Search apps…</string>
     <string name="select_all">Select All</string>
     <string name="deselect_all">Deselect All</string>
     <string name="monitoring_all">No filter — monitoring all apps</string>
-    <string name="monitoring_count">Monitoring %d app(s)</string>
+    <string name="monitoring_count">Monitoring %1$d app(s)</string>
     <string name="app_icon">App icon</string>
+    <string name="bank_app_tag">🏦 Bank / Wallet</string>
 
     <!-- Setup Wizard -->
     <string name="setup_listener_message">GachNo needs Notification Access to read bank notifications.\n\nPlease find and enable \"GachNo\" in the next screen.</string>
-    <string name="setup_complete">✅ Setup complete! GachNo is ready to forward notifications.</string>
+    <string name="setup_complete">✅ Setup complete! GachNo is ready to forward bank notifications.</string>
+
+    <!-- Direct In-App Update -->
+    <string name="update_available_title">📢 New Update Available!</string>
+    <string name="update_install_now">⬇️ Update Now</string>
+    <string name="update_later">Later</string>
+    <string name="update_skip">Skip This Version</string>
+    <string name="update_check_failed">Could not check for updates. Please verify your internet connection.</string>
+    <string name="update_up_to_date">✅ You are on the latest version (v%1$s)</string>
+    <string name="update_perm_title">Allow Direct App Install</string>
+    <string name="update_perm_message">To update directly inside GachNo, please turn on \"Allow from this source\" on the next screen.</string>
+    <string name="update_downloading_title">Downloading GachNo v%1$s</string>
+    <string name="update_downloading_init">Connecting to server…</string>
+    <string name="update_downloading_progress">Downloading: %1$d%% (%2$.1f / %3$.1f MB)</string>
+    <string name="update_downloading_mb">Downloaded %1$.1f MB…</string>
+    <string name="update_download_failed_title">Direct Download Failed</string>
+    <string name="update_download_failed_msg">Could not download update automatically (%1$s). You can download via browser instead.</string>
+    <string name="update_open_browser">Open Browser</string>
+    <string name="update_install_error">Unable to launch installer: %1$s</string>
 </resources>

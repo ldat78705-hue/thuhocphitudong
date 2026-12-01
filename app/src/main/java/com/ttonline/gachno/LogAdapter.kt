@@ -6,12 +6,15 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
 
 /**
- * RecyclerView adapter for displaying forwarded notification logs.
+ * RecyclerView adapter for displaying forwarded notification logs with manual retry on failures.
  */
-class LogAdapter(private var logs: List<LogEntry> = emptyList()) :
-    RecyclerView.Adapter<LogAdapter.LogViewHolder>() {
+class LogAdapter(
+    private var logs: List<LogEntry> = emptyList(),
+    private val onRetryClick: ((LogEntry) -> Unit)? = null
+) : RecyclerView.Adapter<LogAdapter.LogViewHolder>() {
 
     class LogViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val tvStatus: TextView = itemView.findViewById(R.id.tvLogStatus)
@@ -19,6 +22,8 @@ class LogAdapter(private var logs: List<LogEntry> = emptyList()) :
         val tvTime: TextView = itemView.findViewById(R.id.tvLogTime)
         val tvTitle: TextView = itemView.findViewById(R.id.tvLogTitle)
         val tvContent: TextView = itemView.findViewById(R.id.tvLogContent)
+        val tvError: TextView = itemView.findViewById(R.id.tvLogError)
+        val btnRetry: MaterialButton = itemView.findViewById(R.id.btnRetryLog)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): LogViewHolder {
@@ -36,7 +41,22 @@ class LogAdapter(private var logs: List<LogEntry> = emptyList()) :
         holder.tvTitle.text = log.title
         holder.tvContent.text = log.content
 
-        // Color the card based on status
+        val err = log.errorMessage
+        if (!err.isNullOrBlank() && log.status != LogEntry.Status.SUCCESS) {
+            holder.tvError.visibility = View.VISIBLE
+            holder.tvError.text = err
+        } else {
+            holder.tvError.visibility = View.GONE
+        }
+
+        if (log.status == LogEntry.Status.FAILED && onRetryClick != null) {
+            holder.btnRetry.visibility = View.VISIBLE
+            holder.btnRetry.setOnClickListener { onRetryClick.invoke(log) }
+        } else {
+            holder.btnRetry.visibility = View.GONE
+            holder.btnRetry.setOnClickListener(null)
+        }
+
         val bgColor = when (log.status) {
             LogEntry.Status.SUCCESS -> R.color.log_success_bg
             LogEntry.Status.FAILED -> R.color.log_failed_bg

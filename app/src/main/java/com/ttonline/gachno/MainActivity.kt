@@ -13,29 +13,22 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.ttonline.gachno.databinding.ActivityMainBinding
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import androidx.lifecycle.lifecycleScope
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 /**
- * Main screen of GachNo app.
- * Single-screen UI with:
- * - Forwarding toggle (on/off)
- * - Webhook URL input + test
- * - App filter button
- * - Full-flow test with editable fields (saved for reuse)
- * - Battery optimization bypass
- * - Recent forwarding logs
- * - Language switch (Việt/English)
+ * Main screen of GachNo app — bank notification forwarder with health monitoring and in-app updates.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -43,8 +36,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var settings: SettingsManager
     private lateinit var logAdapter: LogAdapter
     private val webhookSender = WebhookSender()
+    private val updateChecker by lazy { UpdateChecker(this) }
 
-    // Setup wizard state
     companion object {
         private const val REQUEST_NOTIFICATION_PERMISSION = 1001
         private const val SETUP_STEP_NOTIFICATION_PERM = 0
@@ -52,12 +45,13 @@ class MainActivity : AppCompatActivity() {
         private const val SETUP_STEP_LISTENER = 2
         private const val SETUP_STEP_DONE = 3
     }
-    private var setupPendingStep = SETUP_STEP_DONE // No setup by default
 
-    // Receiver to update log list when a notification is forwarded
+    private var setupPendingStep = SETUP_STEP_DONE
+
     private val logUpdateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             refreshLogs()
+            updateHealthSummary()
         }
     }
 
@@ -72,28 +66,25 @@ class MainActivity : AppCompatActivity() {
         setupUI()
         refreshLogs()
 
-        // Ensure ForegroundService is running if forwarding is enabled
         if (settings.isForwardingEnabled) {
             ForegroundService.start(this)
             KeepAliveWorker.schedule(this)
             ServiceWatchdog.schedule(this)
         }
 
-        // Auto-setup wizard on first launch
         if (!settings.isSetupCompleted) {
             startAutoSetup()
         }
 
-        // Check for app updates from GitHub Releases (silent, non-blocking)
-        // lifecycleScope auto-cancels when activity is destroyed → no crash
         lifecycleScope.launch {
-            UpdateChecker(this@MainActivity).checkForUpdate(this@MainActivity)
+            updateChecker.checkForUpdate(this@MainActivity, manual = false)
         }
     }
 
     override fun onResume() {
         super.onResume()
         updateServiceStatus()
+        updateHealthSummary()
         refreshLogs()
 
         val filter = IntentFilter("com.ttonline.gachno.LOG_UPDATED")
@@ -103,15 +94,16 @@ class MainActivity : AppCompatActivity() {
             registerReceiver(logUpdateReceiver, filter)
         }
 
-        // Continue setup wizard after returning from settings
         if (setupPendingStep != SETUP_STEP_DONE) {
             continueSetup()
         }
+
+        // Resume APK download automatically if user just returned from granting unknown-app permission
+        updateChecker.resumePendingInstallIfPermitted(this)
     }
 
     override fun onPause() {
         super.onPause()
-        // Save all editable fields when leaving
         saveTestFields()
         saveWebhookFields()
         try {
@@ -120,77 +112,69 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupUI() {
-        // --- Version display (dynamic, never hardcoded) ---
         try {
             val versionName = packageManager.getPackageInfo(packageName, 0).versionName
             binding.tvVersion.text = " v$versionName"
         } catch (_: Exception) {}
 
-        // --- Web link ---
         binding.tvWebLink.setOnClickListener {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://tt.thaydat.edu.vn")))
         }
 
-        // --- Webhook URL ---
         binding.etWebhookUrl.setText(settings.webhookUrl)
-
-        // --- Webhook Params (body template) ---
         binding.etWebhookParams.setText(settings.webhookParams)
-
-        // --- Webhook Headers ---
         binding.etWebhookHeaders.setText(settings.webhookHeaders)
 
-        // Save URL when focus lost
         binding.etWebhookUrl.setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) {
                 settings.webhookUrl = binding.etWebhookUrl.text.toString().trim()
             }
         }
 
-        // --- Forwarding Toggle ---
         binding.switchForwarding.isChecked = settings.isForwardingEnabled
         binding.switchForwarding.setOnCheckedChangeListener { _, isChecked ->
             onForwardingToggled(isChecked)
         }
 
-        // --- Service Status Button ---
-        binding.btnGrantPermission.setOnClickListener {
-            openNotificationListenerSettings()
+        binding.switchFilterPromo.isChecked = settings.isFilterBankPromoEnabled
+        binding.switchFilterPromo.setOnCheckedChangeListener { _, isChecked ->
+            settings.isFilterBankPromoEnabled = isChecked
         }
 
-        // --- Battery Optimization ---
+        binding.btnGrantPermission.setOnClickListener {
+            openNotificationListenerSettingsWithHint()
+        }
+
         binding.btnBatteryOptimize.setOnClickListener {
             requestDisableBatteryOptimization()
         }
 
-        // --- Auto-Start Setting (for Honor/Huawei/Xiaomi/Oppo) ---
         binding.btnAutoStart.setOnClickListener {
             openAutoStartSettings()
         }
 
-        // --- Test Notification Listener ---
         binding.btnTestNotification.setOnClickListener {
             testNotificationListener()
         }
 
-        // --- Test Webhook Button ---
+        binding.btnCheckUpdate.setOnClickListener {
+            checkForUpdateManually()
+        }
+
         binding.btnTestWebhook.setOnClickListener {
             testWebhook()
         }
 
-        // --- Select Apps Button ---
         binding.btnSelectApps.setOnClickListener {
             startActivity(Intent(this, AppFilterActivity::class.java))
         }
 
-        // --- Clear Logs Button ---
         binding.btnClearLogs.setOnClickListener {
             settings.clearLogs()
             refreshLogs()
             Toast.makeText(this, getString(R.string.logs_cleared), Toast.LENGTH_SHORT).show()
         }
 
-        // --- Language Switch ---
         binding.btnLanguage.setOnClickListener {
             val newLang = if (settings.language == "vi") "en" else "vi"
             settings.language = newLang
@@ -199,37 +183,84 @@ class MainActivity : AppCompatActivity() {
         }
         updateLanguageButton()
 
-        // --- Log RecyclerView ---
-        logAdapter = LogAdapter()
+        logAdapter = LogAdapter(onRetryClick = { entry -> retryFailedLog(entry) })
         binding.rvLogs.layoutManager = LinearLayoutManager(this)
         binding.rvLogs.adapter = logAdapter
 
-        // --- Show selected apps count ---
         updateSelectedAppsCount()
-
-        // --- Load saved test fields ---
+        updateHealthSummary()
         loadTestFields()
 
-        // --- Test Full Flow ---
         binding.btnTestFullFlow.setOnClickListener {
             saveTestFields()
             testFullFlow()
         }
     }
 
+    private fun checkForUpdateManually() {
+        binding.btnCheckUpdate.isEnabled = false
+        binding.btnCheckUpdate.text = getString(R.string.checking_update)
+        lifecycleScope.launch {
+            try {
+                updateChecker.checkForUpdate(this@MainActivity, manual = true)
+            } finally {
+                binding.btnCheckUpdate.isEnabled = true
+                binding.btnCheckUpdate.text = getString(R.string.btn_check_update)
+            }
+        }
+    }
+
+    private fun retryFailedLog(entry: LogEntry) {
+        val url = binding.etWebhookUrl.text.toString().trim().ifBlank { settings.webhookUrl }
+        if (url.isBlank()) {
+            Toast.makeText(this, getString(R.string.enter_webhook_url), Toast.LENGTH_SHORT).show()
+            return
+        }
+        saveWebhookFields()
+
+        settings.updateLog(entry.id, LogEntry.Status.PENDING, 0, getString(R.string.retrying_send))
+        refreshLogs()
+
+        lifecycleScope.launch {
+            val result = webhookSender.send(
+                webhookUrl = url,
+                appName = entry.appName,
+                packageName = entry.packageName,
+                title = entry.title,
+                content = entry.content,
+                deviceName = settings.deviceName,
+                context = this@MainActivity,
+                timeoutSeconds = settings.requestTimeout.toLong(),
+                paramsTemplate = settings.webhookParams,
+                headers = settings.getHeadersMap()
+            )
+
+            if (result.success) {
+                val keys = entry.sentKeys.orEmpty().split(",").filter { it.isNotBlank() }
+                if (keys.isNotEmpty()) {
+                    settings.markSentSuccess(keys)
+                } else {
+                    settings.markSentSuccess(listOf("RAW:${SettingsManager.sha256Hex(entry.content.trim())}"))
+                }
+                settings.updateLog(entry.id, LogEntry.Status.SUCCESS, result.responseCode)
+                Toast.makeText(this@MainActivity, getString(R.string.retry_success, result.responseCode), Toast.LENGTH_SHORT).show()
+            } else {
+                settings.updateLog(entry.id, LogEntry.Status.FAILED, result.responseCode, result.errorMessage)
+                Toast.makeText(this@MainActivity, getString(R.string.retry_failed, result.errorMessage), Toast.LENGTH_LONG).show()
+            }
+            refreshLogs()
+        }
+    }
+
     private fun onForwardingToggled(isChecked: Boolean) {
         if (isChecked && !isNotificationListenerEnabled()) {
-            // Temporarily remove listener to prevent loop
             binding.switchForwarding.setOnCheckedChangeListener(null)
             binding.switchForwarding.isChecked = false
-            binding.switchForwarding.setOnCheckedChangeListener { _, checked ->
-                onForwardingToggled(checked)
-            }
+            binding.switchForwarding.setOnCheckedChangeListener { _, checked -> onForwardingToggled(checked) }
             showEnableNotificationListenerDialog()
             return
         }
         settings.isForwardingEnabled = isChecked
-        // Start/stop ForegroundService to keep process alive
         if (isChecked) {
             ForegroundService.start(this)
             KeepAliveWorker.schedule(this)
@@ -240,24 +271,18 @@ class MainActivity : AppCompatActivity() {
             ServiceWatchdog.cancel(this)
         }
         updateServiceStatus()
-        // Prevent auto-scroll
+        updateHealthSummary()
         binding.switchForwarding.clearFocus()
-        binding.scrollView.post {
-            binding.scrollView.scrollTo(0, 0)
-        }
+        binding.scrollView.post { binding.scrollView.scrollTo(0, 0) }
     }
 
     private fun updateServiceStatus() {
         val isListenerEnabled = isNotificationListenerEnabled()
         val isForwarding = settings.isForwardingEnabled
 
-        // Temporarily remove listener to prevent triggering onCheckedChanged
         binding.switchForwarding.setOnCheckedChangeListener(null)
         binding.switchForwarding.isChecked = isForwarding
-        // Re-attach listener
-        binding.switchForwarding.setOnCheckedChangeListener { _, isChecked ->
-            onForwardingToggled(isChecked)
-        }
+        binding.switchForwarding.setOnCheckedChangeListener { _, isChecked -> onForwardingToggled(isChecked) }
 
         if (isListenerEnabled) {
             binding.tvServiceStatus.text = if (isForwarding) {
@@ -266,8 +291,7 @@ class MainActivity : AppCompatActivity() {
                 getString(R.string.status_paused)
             }
             binding.tvServiceStatus.setTextColor(
-                if (isForwarding) getColor(R.color.status_active)
-                else getColor(R.color.status_paused)
+                if (isForwarding) getColor(R.color.status_active) else getColor(R.color.status_paused)
             )
             binding.btnGrantPermission.text = getString(R.string.permission_granted)
             binding.btnGrantPermission.isEnabled = false
@@ -279,6 +303,33 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateHealthSummary() {
+        val listenerPart = if (NotifyListenerService.isConnected) {
+            getString(R.string.health_listener_connected)
+        } else {
+            getString(R.string.health_listener_disconnected)
+        }
+
+        val batteryOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val pm = getSystemService(POWER_SERVICE) as PowerManager
+            pm.isIgnoringBatteryOptimizations(packageName)
+        } else true
+
+        val batteryPart = if (batteryOk) getString(R.string.health_battery_ok) else getString(R.string.health_battery_warn)
+
+        val lastCheck = settings.watchdogLastCheck
+        val watchdogPart = if (lastCheck > 0) {
+            val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(lastCheck))
+            getString(R.string.health_watchdog_last, timeStr)
+        } else {
+            getString(R.string.health_watchdog_never)
+        }
+
+        binding.tvHealthSummary.text = "$listenerPart · $batteryPart · $watchdogPart"
+        val hasWarn = (!NotifyListenerService.isConnected && settings.isForwardingEnabled) || !batteryOk
+        binding.tvHealthSummary.setTextColor(getColor(if (hasWarn) R.color.status_error else R.color.text_secondary))
+    }
+
     private fun updateSelectedAppsCount() {
         val count = settings.getSelectedApps().size
         binding.tvSelectedApps.text = if (count == 0) {
@@ -286,6 +337,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             getString(R.string.apps_selected_count, count)
         }
+        binding.tvBankFilterWarning.visibility = if (count == 0) View.VISIBLE else View.GONE
     }
 
     private fun updateLanguageButton() {
@@ -295,15 +347,14 @@ class MainActivity : AppCompatActivity() {
     private fun refreshLogs() {
         val logs = settings.getLogs()
         logAdapter.updateLogs(logs)
-
         binding.tvLogCount.text = getString(R.string.log_count, logs.size)
 
         if (logs.isEmpty()) {
-            binding.tvEmptyLogs.visibility = android.view.View.VISIBLE
-            binding.rvLogs.visibility = android.view.View.GONE
+            binding.tvEmptyLogs.visibility = View.VISIBLE
+            binding.rvLogs.visibility = View.GONE
         } else {
-            binding.tvEmptyLogs.visibility = android.view.View.GONE
-            binding.rvLogs.visibility = android.view.View.VISIBLE
+            binding.tvEmptyLogs.visibility = View.GONE
+            binding.rvLogs.visibility = View.VISIBLE
         }
 
         updateSelectedAppsCount()
@@ -311,9 +362,6 @@ class MainActivity : AppCompatActivity() {
 
     // ==================== TEST FUNCTIONS ====================
 
-    /**
-     * Test webhook connection (simple ping test)
-     */
     private fun testWebhook() {
         val url = binding.etWebhookUrl.text.toString().trim()
         if (url.isBlank()) {
@@ -324,8 +372,6 @@ class MainActivity : AppCompatActivity() {
         settings.webhookUrl = url
         binding.btnTestWebhook.isEnabled = false
         binding.btnTestWebhook.text = getString(R.string.testing)
-
-        // Save params/headers before testing
         saveWebhookFields()
 
         lifecycleScope.launch {
@@ -346,58 +392,37 @@ class MainActivity : AppCompatActivity() {
             binding.btnTestWebhook.text = getString(R.string.test_webhook)
 
             if (result.success) {
-                Toast.makeText(
-                    this@MainActivity,
-                    getString(R.string.test_success, result.responseCode),
-                    Toast.LENGTH_LONG
-                ).show()
+                Toast.makeText(this@MainActivity, getString(R.string.test_success, result.responseCode), Toast.LENGTH_LONG).show()
             } else {
-                Toast.makeText(
-                    this@MainActivity,
-                    getString(R.string.test_failed, result.errorMessage),
-                    Toast.LENGTH_LONG
-                ).show()
+                Toast.makeText(this@MainActivity, getString(R.string.test_failed, result.errorMessage), Toast.LENGTH_LONG).show()
             }
         }
     }
 
-    /**
-     * Test notification listener connection status
-     */
     private fun testNotificationListener() {
-        val isConnected = isNotificationListenerEnabled()
-        val msg = if (isConnected) {
-            getString(R.string.test_notif_ok)
-        } else {
-            getString(R.string.test_notif_fail)
-        }
+        val isConnected = isNotificationListenerEnabled() && NotifyListenerService.isConnected
+        val msg = if (isConnected) getString(R.string.test_notif_ok) else getString(R.string.test_notif_fail)
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
     }
 
-    /**
-     * Test full flow: simulate a bank notification and send it to webhook.
-     * Uses editable fields that are saved/restored across sessions.
-     */
     private fun testFullFlow() {
-        // Check permission first
         if (!isNotificationListenerEnabled()) {
-            binding.tvTestResult.visibility = android.view.View.VISIBLE
+            binding.tvTestResult.visibility = View.VISIBLE
             binding.tvTestResult.text = getString(R.string.test_flow_no_permission)
             binding.tvTestResult.setTextColor(getColor(R.color.status_error))
             return
         }
 
-        // Check webhook URL
         val url = binding.etWebhookUrl.text.toString().trim()
         if (url.isBlank()) {
-            binding.tvTestResult.visibility = android.view.View.VISIBLE
+            binding.tvTestResult.visibility = View.VISIBLE
             binding.tvTestResult.text = getString(R.string.test_flow_no_url)
             binding.tvTestResult.setTextColor(getColor(R.color.status_error))
             return
         }
         settings.webhookUrl = url
+        saveWebhookFields()
 
-        // Get editable test data
         val testAppName = binding.etTestAppName.text.toString().trim().ifBlank { "MB Bank (Test)" }
         val testPackage = "com.test.app"
         val testTitle = binding.etTestTitle.text.toString().trim().ifBlank { "Thông báo giao dịch" }
@@ -406,11 +431,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnTestFullFlow.isEnabled = false
-        binding.tvTestResult.visibility = android.view.View.VISIBLE
+        binding.tvTestResult.visibility = View.VISIBLE
         binding.tvTestResult.text = getString(R.string.test_flow_running)
         binding.tvTestResult.setTextColor(getColor(R.color.text_secondary))
 
-        // Add log entry
         val logEntry = LogEntry(
             appName = testAppName,
             packageName = testPackage,
@@ -449,7 +473,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ==================== TEST FIELD PERSISTENCE ====================
+    // ==================== PERSISTENCE ====================
 
     private fun loadTestFields() {
         binding.etTestAppName.setText(settings.testAppName)
@@ -491,8 +515,7 @@ class MainActivity : AppCompatActivity() {
                 val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
                 intent.data = Uri.parse("package:$packageName")
                 startActivity(intent)
-            } catch (e: Exception) {
-                // Fallback to battery settings
+            } catch (_: Exception) {
                 try {
                     startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 } catch (_: Exception) {
@@ -504,14 +527,6 @@ class MainActivity : AppCompatActivity() {
 
     // ==================== AUTO-SETUP WIZARD ====================
 
-    /**
-     * Start the auto-setup wizard.
-     * Steps run sequentially:
-     * 1. Request POST_NOTIFICATIONS permission (Android 13+)
-     * 2. Request battery optimization bypass
-     * 3. Open Notification Listener settings
-     * Each step auto-proceeds to the next on resume.
-     */
     private fun startAutoSetup() {
         setupPendingStep = SETUP_STEP_NOTIFICATION_PERM
         runSetupStep()
@@ -520,19 +535,18 @@ class MainActivity : AppCompatActivity() {
     private fun runSetupStep() {
         when (setupPendingStep) {
             SETUP_STEP_NOTIFICATION_PERM -> {
-                // Android 13+ requires POST_NOTIFICATIONS permission
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
-                        != PackageManager.PERMISSION_GRANTED) {
+                        != PackageManager.PERMISSION_GRANTED
+                    ) {
                         ActivityCompat.requestPermissions(
                             this,
                             arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
                             REQUEST_NOTIFICATION_PERMISSION
                         )
-                        return // Wait for callback
+                        return
                     }
                 }
-                // Already granted or not needed, move to next
                 setupPendingStep = SETUP_STEP_BATTERY
                 runSetupStep()
             }
@@ -540,29 +554,31 @@ class MainActivity : AppCompatActivity() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     val pm = getSystemService(POWER_SERVICE) as PowerManager
                     if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-                        setupPendingStep = SETUP_STEP_LISTENER // Next step after return
+                        setupPendingStep = SETUP_STEP_LISTENER
                         try {
                             val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
                             intent.data = Uri.parse("package:$packageName")
                             startActivity(intent)
-                        } catch (e: Exception) {
+                        } catch (_: Exception) {
                             try {
                                 startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                             } catch (_: Exception) {}
                         }
-                        return // Wait for return
+                        return
                     }
                 }
-                // Already done, move to next
                 setupPendingStep = SETUP_STEP_LISTENER
                 runSetupStep()
             }
             SETUP_STEP_LISTENER -> {
                 if (!isNotificationListenerEnabled()) {
                     setupPendingStep = SETUP_STEP_DONE
+                    val extraHint = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        "\n\n${getString(R.string.restricted_settings_hint)}"
+                    } else ""
                     AlertDialog.Builder(this)
                         .setTitle(getString(R.string.permission_required))
-                        .setMessage(getString(R.string.setup_listener_message))
+                        .setMessage(getString(R.string.setup_listener_message) + extraHint)
                         .setCancelable(false)
                         .setPositiveButton(getString(R.string.go_to_settings)) { _, _ ->
                             openNotificationListenerSettings()
@@ -570,32 +586,19 @@ class MainActivity : AppCompatActivity() {
                         .show()
                     return
                 }
-                // Already enabled
                 finishSetup()
             }
-            SETUP_STEP_DONE -> {
-                // Nothing to do
-            }
+            SETUP_STEP_DONE -> {}
         }
     }
 
-    /**
-     * Continue setup after returning from system settings.
-     */
     private fun continueSetup() {
         when (setupPendingStep) {
-            SETUP_STEP_LISTENER -> {
-                // Returned from battery settings, now go to listener
-                runSetupStep()
-            }
+            SETUP_STEP_LISTENER -> runSetupStep()
             SETUP_STEP_DONE -> {
-                // Returned from notification listener settings
                 if (isNotificationListenerEnabled()) {
-                    if (!settings.isSetupCompleted) {
-                        finishSetup()
-                    }
+                    if (!settings.isSetupCompleted) finishSetup()
                 } else if (!settings.isSetupCompleted) {
-                    // User returned without enabling - gentle reminder
                     AlertDialog.Builder(this)
                         .setTitle(getString(R.string.permission_required))
                         .setMessage(getString(R.string.setup_listener_message))
@@ -603,7 +606,6 @@ class MainActivity : AppCompatActivity() {
                             openNotificationListenerSettings()
                         }
                         .setNegativeButton(getString(R.string.cancel)) { _, _ ->
-                            // User explicitly skips - mark setup done to stop nagging
                             settings.isSetupCompleted = true
                             setupPendingStep = SETUP_STEP_DONE
                         }
@@ -624,7 +626,6 @@ class MainActivity : AppCompatActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_NOTIFICATION_PERMISSION) {
-            // Move to next step regardless of result
             setupPendingStep = SETUP_STEP_BATTERY
             runSetupStep()
         }
@@ -639,9 +640,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showEnableNotificationListenerDialog() {
+        val extraHint = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            "\n\n${getString(R.string.restricted_settings_hint)}"
+        } else ""
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.permission_required))
-            .setMessage(getString(R.string.permission_message))
+            .setMessage(getString(R.string.permission_message) + extraHint)
             .setPositiveButton(getString(R.string.go_to_settings)) { _, _ ->
                 openNotificationListenerSettings()
             }
@@ -649,14 +653,23 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun openNotificationListenerSettingsWithHint() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isNotificationListenerEnabled()) {
+            showEnableNotificationListenerDialog()
+        } else {
+            openNotificationListenerSettings()
+        }
+    }
+
     private fun openNotificationListenerSettings() {
         try {
             startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             startActivity(Intent(Settings.ACTION_SETTINGS))
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun applyLanguage(lang: String) {
         val locale = Locale(lang)
         Locale.setDefault(locale)
@@ -665,29 +678,18 @@ class MainActivity : AppCompatActivity() {
         resources.updateConfiguration(config, resources.displayMetrics)
     }
 
-    /**
-     * Try to open manufacturer-specific auto-start settings.
-     * Honor/Huawei/Xiaomi/Oppo all have their own auto-start managers.
-     */
     private fun openAutoStartSettings() {
         val intents = listOf(
-            // Huawei
             Intent().setClassName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
             Intent().setClassName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"),
             Intent().setClassName("com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity"),
-            // Honor MagicOS (new Honor phones split from Huawei)
             Intent().setClassName("com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
             Intent().setClassName("com.hihonor.systemmanager", "com.hihonor.systemmanager.optimize.process.ProtectActivity"),
-            // Xiaomi
             Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
-            // Oppo
             Intent().setClassName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"),
             Intent().setClassName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"),
-            // Vivo
             Intent().setClassName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
-            // Samsung
             Intent().setClassName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"),
-            // App info (fallback)
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                 data = Uri.parse("package:$packageName")
             }
@@ -702,7 +704,6 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {}
         }
 
-        // If nothing works, show instructions dialog
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.auto_start_dialog_title))
             .setMessage(getString(R.string.auto_start_dialog_msg))
